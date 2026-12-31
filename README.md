@@ -7,6 +7,7 @@
 ![React 18](https://img.shields.io/badge/React-18-20232A?style=flat-square)
 ![Mantine v7](https://img.shields.io/badge/Mantine-v7-339AF0?style=flat-square)
 ![Tests](https://img.shields.io/badge/Tests-14_Passing_(xUnit_%7C_Jest_%7C_Playwright)-047857?style=flat-square)
+[![CI](https://github.com/mmohibali/split-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/mmohibali/split-ledger/actions/workflows/ci.yml)
 
 ---
 
@@ -15,6 +16,21 @@
 Financial write paths break subtly under standard ORM abstractions: chatty multi-table inserts, read-modify-write race conditions on prepaid balances, duplicate charges from network retries, and floating-point drift across split payments.
 
 SplitLedger deliberately skips EF Core on core write paths in favor of **versioned T-SQL Stored Procedures + Table-Valued Parameters (TVPs) via Dapper**, enforcing every accounting invariant directly inside SQL Server transactions.
+
+---
+
+## Screenshots
+
+### Split Checkout Composer (Light Mode)
+![Split Checkout Composer](docs/screenshots/checkout-light.png)
+
+### Settlement Ledger & Prepaid Retainers (Dark Mode)
+| Settlement Ledger | Prepaid Retainers & General Ledger |
+| :---: | :---: |
+| ![Settlement Ledger](docs/screenshots/ledger-dark.png) | ![Prepaid Retainers](docs/screenshots/retainers-dark.png) |
+
+### Staff Payouts & Commission Analytics (Dark Mode)
+![Staff Payouts](docs/screenshots/payouts-dark.png)
 
 ---
 
@@ -112,6 +128,6 @@ Boots all four services automatically:
 
 ## Engineering Documentation
 
-* [`docs/01-requirements.md`](docs/01-requirements.md) — Domain rules and non-negotiable financial invariants
-* [`docs/ADR-001-stored-procedures.md`](docs/ADR-001-stored-procedures.md) — Architectural decision record for Dapper + TVPs + T-SQL over EF Core
-* [`docs/DEVLOG.md`](docs/DEVLOG.md) — Real bugs caught via tests and their root-cause fixes
+* [`docs/01-requirements.md`](docs/01-requirements.md) - Domain rules and non-negotiable financial invariants
+* [`docs/ADR-001-stored-procedures.md`](docs/ADR-001-stored-procedures.md) - Architectural decision record for Dapper + TVPs + T-SQL over EF Core
+* [`docs/DEVLOG.md`](docs/DEVLOG.md) - Real bugs caught via tests and their root-cause fixes
