@@ -1,0 +1,78 @@
+name: SplitLedger CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "SplitLedger!2026"
+          MSSQL_PID: "Developer"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'SplitLedger!2026' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Run SQL Server migrations
+        run: |
+          CID=$(docker ps -q --filter ancestor=mcr.microsoft.com/mssql/server:2022-latest)
+          docker exec "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "SplitLedger!2026" -C -b -Q "IF DB_ID(N'SplitLedgerDb') IS NULL CREATE DATABASE [SplitLedgerDb];"
+          for f in db/migrations/*.sql; do
+            echo "Applying $f"
+            docker exec -i "$CID" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "SplitLedger!2026" -d SplitLedgerDb -C -b < "$f"
+          done
+
+      - name: Build & Test .NET 8 API (xUnit + Concurrency Suite)
+        working-directory: backend
+        run: |
+          dotnet build src/SplitLedger.Api/SplitLedger.Api.csproj
+          dotnet test tests/SplitLedger.Tests/SplitLedger.Tests.csproj --verbosity normal
+
+      - name: Install Frontend Dependencies, Run Jest & Vite Build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Install Playwright Chromium & Run Full-Stack E2E
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          dotnet run --project ../backend/src/SplitLedger.Api/SplitLedger.Api.csproj --urls http://localhost:5088 &
+          API_PID=$!
+          npx vite --port 5173 &
+          WEB_PID=$!
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:5088/health && curl -sf http://localhost:5173 && break
+            sleep 2
+          done
+          npm run test:e2e
+          kill $API_PID$WEB_PID || true
